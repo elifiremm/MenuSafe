@@ -171,6 +171,30 @@ Varsayılan adres `http://localhost:11434`, çıktı dosyası `target/ai-reports
 - [Kasıtlı başarısızlık analizi](docs/test-evidence/failure-analysis.md) — Geçici bir test, `allergensKnown=false` değeri için yanlışlıkla `true` bekleyecek şekilde tasarlandı. Model sınıfı, metodu ve değer uyuşmazlığını belirledi.
 - [Orijinal Surefire hata çıktısı](docs/test-evidence/failure-surefire.txt) — İzole deneyde Maven çıkış kodu `1` oldu. Geçici test sonrasında kaldırıldı ve 70 testlik toplama dahil edilmedi.
 
+## GitHub Actions ile sürekli entegrasyon
+
+[MenuSafe CI](.github/workflows/ci.yml) her dala yapılan push işleminde, `main` hedefli pull request açıldığında, yeniden açıldığında veya yeni commit ile güncellendiğinde çalışır. Manuel çalıştırmak için workflow varsayılan dala eklendikten sonra [Actions → MenuSafe CI](https://github.com/elifiremm/MenuSafe/actions/workflows/ci.yml) sayfasından **Run workflow** seçilir.
+
+### Doğrulama akışı
+
+1. `verify` işi GitHub tarafından sağlanan Ubuntu 24.04 ortamında Temurin JDK 21 kurar, Maven bağımlılıklarını önbelleğe alır ve Chrome ile ChromeDriver sürümlerini kontrol eder. Depo izni `contents: read` ile sınırlıdır.
+2. `./mvnw -B clean verify -Dheadless=true` komutu birim, Spring Context, entegrasyon ve Selenium testlerini çalıştırır. Testler mevcut izole H2 bellek veritabanlarını kullanır.
+3. [Rapor denetimi](.github/scripts/ci_reports.py) güncel Surefire ve Failsafe XML kayıtlarını sayar, JaCoCo sayaçlarını okur ve sonuçları **Job Summary** bölümüne yazar. Grup başına alt sınırlar sırasıyla 30, 1, 25 ve 14 testtir. Testler yeniden düzenlenirse bu sınırlar ve grup eşleştirmeleri de gözden geçirilmelidir. Eksik, eski veya tutarsız raporlar ve atlanan testler doğrulamayı başarısız kılar. Maven erken durursa kapsam kısmi olabilir.
+4. Kullanılabilir test raporu varsa Maven başarısız olsa bile aynı runner üzerinde Ollama 0.40.22 kurulur. SHA-256 kontrolü, sunucu sağlık kontrolü ve `qwen2.5-coder:3b` ile gerçek yanıt denemesinden sonra `./mvnw -B test-compile exec:java@analyze` çalışır. Raporlar arada temizlenmez. Eski rapor saptanırsa veya okunabilir test kaydı yoksa analiz atlanır. Yerel Ollama sunucusu veya API anahtarı gerekmez.
+
+Maven, rapor denetimi, Ollama, model ve ajan durumları ayrı gösterilir. Test hatası varsa analiz başarılı olsa bile `verify` işi başarısız olur. Kurulum, model veya analiz hatası da işi başarısız kılar ve Maven sonucunu değiştirmez. Model önerileri test kanıtı sayılmaz.
+
+### Raporlara erişim
+
+**Actions → MenuSafe CI → ilgili çalıştırma → Summary** altında sonuç özetini ve **Artifacts** bölümünü açın. Mevcut dosyalar başarısız çalıştırmalarda da yüklenir ve 14 gün saklanır.
+
+| Arşiv | İçerik |
+|---|---|
+| `test-reports` | Surefire ve Failsafe XML ve metin raporları, JaCoCo HTML dizini, XML ve CSV, varsa Selenium hata görüntüleri |
+| `ai-analysis` | Ajanın yazdığı `analysis.md`. Analiz başarısızsa dosya yalnızca XML özetini ve hata açıklamasını içerebilir. |
+
+Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çıkarıp `site/jacoco/index.html` dosyasını açın. Rapor oluşturulmadan duran adımlar için arşiv bulunmayabilir. Yukarıdaki 70 test ve kapsam değerleri yerel çalıştırmaya aittir. Ubuntu üzerindeki ilk GitHub Actions çalıştırması henüz doğrulanmamıştır.
+
 ## Görseller ve lisanslar
 
 [20 yerel yemek fotoğrafı](src/main/resources/static/images/meals/) Wikimedia Commons üzerinden alınmış, kırpılmış ve JPEG olarak sıkıştırılmıştır. Her görsel kendi CC BY, CC BY-SA veya CC0 koşullarına tabidir. [Kaynak ve lisans listesi](src/main/resources/static/images/meals/sources.html) eser adlarını, fotoğraf sahiplerini ve özgün bağlantıları içerir. Uygulama çalışırken [kaynak sayfası](http://localhost:8080/images/meals/sources.html) tarayıcıda açılabilir.
@@ -182,4 +206,4 @@ Fotoğraflar temsilidir. Fıstıklı Muz için yalnızca muz dilimlerinin yakın
 - Yönetim paneli ve yazma işlemleri için kimlik doğrulaması veya yetkilendirme yoktur. Uygulama bu haliyle herkese açık bir ortamda yayımlanmamalıdır.
 - H2 dosyası yerel geliştirme içindir. Örnek veriler gerçek restoran beyanı olarak kullanılamaz.
 - Dil modeli yanlış çıkarımlar yapabilir. Öneriler, XML sonuçları ve kaynak koduyla karşılaştırılmalıdır.
-- GitHub Actions ile CI/CD, Docker ve canlı ortama dağıtım henüz yapılandırılmamıştır.
+- Docker, sürekli teslim ve canlı ortama dağıtım henüz yapılandırılmamıştır.

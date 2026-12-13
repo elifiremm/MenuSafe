@@ -1,0 +1,153 @@
+name: MenuSafe CI
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 65
+    defaults:
+      run:
+        shell: bash
+    env:
+      OLLAMA_HOST: 127.0.0.1:11434
+      OLLAMA_URL: http://127.0.0.1:11434
+      OLLAMA_MODEL: qwen2.5-coder:3b
+      OLLAMA_TIMEOUT: '300'
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: '21'
+          cache: maven
+          cache-dependency-path: pom.xml
+
+      - name: Maven Wrapper ve tarayıcıyı kontrol et
+        run: |
+          chmod +x mvnw
+          chrome=$(google-chrome --product-version)
+          driver=$(chromedriver --version | awk '{print $2}') || driver=""
+          echo "Chrome $chrome / ChromeDriver $driver"
+          if [[ -z "$driver" || "${chrome%%.*}" != "${driver%%.*}" ]]; then
+            echo "::warning::ChromeDriver uyumsuz. Selenium Manager uygun sürümü indirecek."
+            echo "SE_SKIP_DRIVER_IN_PATH=true" >> "$GITHUB_ENV"
+          fi
+          test ! -e target || { echo "::error::Çalışma dizininde eski target bulundu."; exit 1; }
+          touch "$RUNNER_TEMP/verify-start"
+
+      - name: Derle ve tüm testleri çalıştır
+        id: tests
+        timeout-minutes: 15
+        run: ./mvnw -B clean verify -Dheadless=true
+
+      - name: XML sonuçlarını doğrula ve özetle
+        id: reports
+        if: ${{ !cancelled() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        env:
+          MAVEN_RESULT: ${{ steps.tests.outcome }}
+        run: python3 .github/scripts/ci_reports.py >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Mevcut test ve kapsam raporlarını sakla
+        if: ${{ always() && (steps.tests.outcome == 'success' || steps.tests.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: test-reports
+          retention-days: 14
+          if-no-files-found: warn
+          path: |
+            target/surefire-reports/*.xml
+            target/surefire-reports/*.txt
+            target/failsafe-reports/*.xml
+            target/failsafe-reports/*.txt
+            target/site/jacoco/
+            target/screenshots/*.png
+
+      - name: Ollama 0.40.22 kur ve sunucuyu başlat
+        id: server
+        if: ${{ !cancelled() && steps.reports.outputs.available == 'true' }}
+        timeout-minutes: 10
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 2 --max-time 360 -o ollama.tar.zst \
+            https://github.com/ollama/ollama/releases/download/v0.40.22/ollama-linux-amd64.tar.zst
+          echo '6145ff43ff5238ad5ff4ddec271f45ab87e6f068dd6be8c288b95417e78c4bc2  ollama.tar.zst' | sha256sum -c -
+          mkdir ollama
+          tar --zstd -xf ollama.tar.zst -C ollama
+          export OLLAMA_MODELS="$RUNNER_TEMP/ollama-models"
+          ollama/bin/ollama serve > ollama.log 2>&1 &
+          pid=$!
+          for _ in {1..30}; do
+            if curl -fs --max-time 2 "$OLLAMA_URL/api/tags" >/dev/null; then exit 0; fi
+            kill -0 "$pid" || break
+            sleep 2
+          done
+          echo "::error::Ollama sunucusu hazır duruma gelmedi."
+          tail -20 ollama.log
+          exit 1
+
+      - name: Modeli indir ve gerçek yanıtı doğrula
+        id: model
+        if: ${{ !cancelled() && steps.server.outcome == 'success' }}
+        timeout-minutes: 14
+        run: |
+          timeout 10m "$RUNNER_TEMP/ollama/bin/ollama" pull "$OLLAMA_MODEL"
+          jq -n --arg model "$OLLAMA_MODEL" \
+            '{model: $model, prompt: "Reply OK", stream: false, options: {num_predict: 12}}' |
+            curl -fsS --max-time 180 -H 'Content-Type: application/json' \
+              --data-binary @- "$OLLAMA_URL/api/generate" |
+            jq -e --arg model "$OLLAMA_MODEL" '.model == $model and .done == true and (.response | test("\\S"))'
+
+      - name: Test raporlarını gerçek modelle analiz et
+        id: analysis
+        if: ${{ !cancelled() && steps.model.outcome == 'success' }}
+        timeout-minutes: 20
+        run: |
+          ./mvnw -B test-compile exec:java@analyze
+          grep -Fxq '## Model önerileri — doğrulanmamış' target/ai-reports/analysis.md
+
+      - name: Varsa ajan raporunu sakla
+        if: ${{ always() && (steps.analysis.outcome == 'success' || steps.analysis.outcome == 'failure') }}
+        uses: actions/upload-artifact@v7
+        with:
+          name: ai-analysis
+          path: target/ai-reports/analysis.md
+          retention-days: 14
+          if-no-files-found: warn
+
+      - name: Maven ve yapay zekâ durumlarını ayrı göster
+        if: always()
+        env:
+          TESTS: ${{ steps.tests.outcome }}
+          REPORTS: ${{ steps.reports.outcome }}
+          SERVER: ${{ steps.server.outcome }}
+          MODEL: ${{ steps.model.outcome }}
+          ANALYSIS: ${{ steps.analysis.outcome }}
+        run: |
+          {
+            echo "## Çalıştırma durumu"
+            echo "- Maven clean verify: $TESTS"
+            echo "- Rapor doğrulaması: $REPORTS"
+            if [[ "$REPORTS" == skipped ]]; then
+              echo "Doğrulanmış test sonucu yok. Ortam hazırlığı ve Maven adımlarını inceleyin."
+            fi
+            echo
+            echo "## Yapay zekâ analizi"
+            echo "- Ollama: $SERVER · $OLLAMA_MODEL: $MODEL · Ajan: $ANALYSIS"
+            if [[ "$ANALYSIS" == success ]]; then
+              echo "Model önerileri ai-analysis arşivindedir. Test sonucunu belirlemez."
+            else
+              echo "Gerçek analiz doğrulanamadı. Atlanan adımlar ve hata ayrıntıları için iş günlüğünü inceleyin."
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

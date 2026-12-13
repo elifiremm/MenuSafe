@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 600 350">
+<defs>
+    <radialGradient id="glaze"><stop offset=".76" stop-color="#c6b995"/><stop offset=".9" stop-color="#fff9eb"/><stop offset="1" stop-color="#f6eddb"/></radialGradient>
+    <filter id="grain"><feTurbulence baseFrequency=".52" numOctaves="3" stitchTiles="stitch"/></filter>
+    <g id="herb"><g fill="#4a752f"><path d="M0 0Q-55 0 -40 -32Q-5 -36 0 0M0 0Q2 -45 32 -35Q45 -3 0 0M0 0Q41 -13 38 20Q22 38 0 0"/><path fill="#92ad49" d="M0 0Q-28 -34 0 -49Q26 -29 0 0M0 0Q-45 -8 -34 22Q-8 30 0 0"/></g></g>
+</defs>
+<rect width="600" height="350" fill="#dab6aa"/>
+<path fill="#fff" opacity=".25" d="M0 10L211 0 92 350H0Z"/>
+<path stroke="#fff" opacity=".6" stroke-width="3" d="M196 0L77 350M187 0L68 350"/>
+<g transform="translate(300 175)">
+    <circle cx="8" cy="11" r="165" fill="#392816" opacity=".2"/>
+    <circle r="164" fill="url(#glaze)"/>
+    <circle r="156" stroke="#c9b990" stroke-width="2" fill="none"/>
+    <circle r="133" fill="#f7ead0" stroke="#604021" stroke-opacity=".15" stroke-width="6"/>
+    <path fill="#8f482d" d="M-84 -57Q-68 -121 68 -96L79 -45L8 114L-89 2Z"/><path fill="#c47c46" d="M-84 -57Q-65 -131 68 -96L9 75Z"/><circle cx="-37" cy="-56" r="19" fill="#bc3533"/>
+<circle cx="-7" cy="-56" r="19" fill="#bc3533"/>
+<circle cx="23" cy="-56" r="19" fill="#bc3533"/><use href="#herb" transform="translate(14 -70) scale(.6)"/>
+</g>
+<use href="#herb" transform="translate(512 275) rotate(-36) scale(.8)"/>
+<use href="#herb" transform="translate(85 80) rotate(135) scale(.5)"/>
+<rect width="600" height="350" filter="url(#grain)" opacity=".15"/>
+</svg>

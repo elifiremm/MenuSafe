@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Akıllı Menü · MenuSafe</title>
+    <link rel="stylesheet" href="/css/style.css">
+    <script type="module" src="/js/menu.js"></script>
+</head>
+<body>
+<header th:replace="~{fragments :: header('menu')}"></header>
+<main>
+    <form id="filters" role="search">
+        <section class="hero">
+            <h1>Akıllı Menü ve <em>Alerjen Kontrol Sistemi</em></h1>
+            <label class="search">
+                <svg viewBox="0 0 24 24" width="22" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true">
+                    <circle cx="10" cy="10" r="7"/><path d="m15 15 6 6"/>
+                </svg>
+                <input id="search" type="search" name="search" aria-label="Yemek veya malzeme ara" placeholder="Yemek veya malzeme ara…">
+            </label>
+        </section>
+        <div class="choices" role="group" aria-label="Kategoriler" id="categories"></div>
+        <div class="layout">
+            <aside>
+                <div class="row">
+                    <h2>Filtreler</h2>
+                    <button type="reset" id="reset">Temizle</button>
+                </div>
+                <fieldset>
+                    <legend>Beslenme türü</legend>
+                    <div id="diets"></div>
+                </fieldset>
+                <details open id="allergen-panel">
+                    <summary>Alerjenleri hariç tut</summary>
+                    <p>Seçtiklerinizi içeren veya alerjen bilgisi eksik yemekler gizlenir.</p>
+                    <div id="exclusions"></div>
+                </details>
+            </aside>
+            <section aria-label="Menü">
+                <div class="row">
+                    <h2>Yemekler</h2>
+                    <output id="count"></output>
+                </div>
+                <p class="notice" id="notice">Örnek veriler gerçek restoran alerjen beyanı değildir. Alerjen güvenliği garanti edilmez.</p>
+                <p role="status" id="status">Menü yükleniyor…</p>
+                <button id="retry" type="button" hidden>Tekrar dene</button>
+                <div id="meals"></div>
+            </section>
+        </div>
+    </form>
+    <template id="meal-template">
+        <article>
+            <img loading="lazy" alt="">
+            <div class="info">
+                <div class="row"><small></small><span class="diet"></span></div>
+                <div class="row"><h3></h3><strong></strong></div>
+                <p class="description"></p>
+                <p class="ingredients"></p>
+                <p class="allergens"></p>
+            </div>
+        </article>
+    </template>
+    <dialog id="detail" aria-labelledby="detail-name">
+        <button id="close-detail" aria-label="Kapat" class="close">×</button>
+        <div id="detail-body"></div>
+        <p class="notice" id="detail-notice"></p>
+    </dialog>
+    <footer><small>Görseller temsilidir. <a href="/images/meals/sources.html">Fotoğraf kaynakları ve lisanslar</a></small></footer>
+</main>
+</body>
+</html>

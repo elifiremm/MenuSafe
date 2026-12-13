@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 240" opacity=".8">
+<g id="branch">
+    <path d="M0 240Q32 100 190 30" fill="none" stroke="#788354" stroke-width="3"/>
+    <path fill="#7e904b" d="M36 159Q-10 123 20 50Q56 98 36 159M70 120Q37 54 65 17Q91 63 70 120M110 82Q92 24 132 0Q142 46 110 82M150 52Q177 0 240 10Q211 40 150 52"/>
+    <path fill="#afba75" d="M22 192Q64 140 139 161Q79 199 22 192M61 129Q125 88 180 112Q105 147 61 129M122 74Q182 40 232 84Q178 91 122 74"/>
+    <g fill="#444e28"><ellipse cx="91" cy="78" rx="10" ry="16"/><ellipse cx="106" cy="99" rx="14" ry="10"/><ellipse cx="46" cy="141" rx="10" ry="14"/></g>
+</g>
+<use href="#branch" transform="translate(1280 240) rotate(180)"/>
+</svg>

@@ -14,7 +14,8 @@ import static org.springframework.security.test.web.servlet.response.SecurityMoc
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
-@SpringBootTest(properties = {"menusafe.admin.username=", "menusafe.admin.password="})
+@SpringBootTest(properties = {"menusafe.admin.username=", "menusafe.admin.password=",
+        "RENDER_GIT_COMMIT=0123456789abcdef0123456789abcdef01234567"})
 @AutoConfigureMockMvc
 class NoAdminIT {
     @Autowired
@@ -22,7 +23,8 @@ class NoAdminIT {
 
     @Test
     void menuAndFilteredMealsRemainPublicWithoutAdmin() throws Exception {
-        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("menu"));
+        mvc.perform(get("/")).andExpect(status().isOk()).andExpect(view().name("menu"))
+                .andExpect(header().string("X-MenuSafe-Commit", "0123456789abcdef0123456789abcdef01234567"));
         mvc.perform(get("/api/meals").param("search", "pide").param("excludeAllergens", "MILK"))
                 .andExpect(status().isOk()).andExpect(jsonPath("$").isArray());
     }

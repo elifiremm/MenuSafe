@@ -151,3 +151,98 @@ jobs:
               echo "Gerçek analiz doğrulanamadı. Atlanan adımlar ve hata ayrıntıları için iş günlüğünü inceleyin."
             fi
           } >> "$GITHUB_STEP_SUMMARY"
+
+  deploy:
+    name: Render CD
+    needs: verify
+    if: >-
+      ${{ success() && !cancelled() && needs.verify.result == 'success' &&
+          github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+          github.event.deleted == false }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    concurrency:
+      group: menusafe-render-production
+      cancel-in-progress: false
+    steps:
+      - name: Doğrulanan commit hâlâ main dalının ucunda mı?
+        id: revision
+        timeout-minutes: 1
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          head_sha=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq '.object.sha')
+          [[ "$head_sha" =~ ^[0-9a-f]{40}$ ]]
+          if [[ "$head_sha" != "$GITHUB_SHA" ]]; then
+            echo "main değişti. $GITHUB_SHA için dağıtım atlandı." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+          echo "current=true" >> "$GITHUB_OUTPUT"
+
+      - name: Yalnızca doğrulanan SHA için Render dağıtımı iste
+        id: hook
+        if: steps.revision.outputs.current == 'true'
+        timeout-minutes: 1
+        env:
+          RENDER_DEPLOY_HOOK_URL: ${{ secrets.RENDER_DEPLOY_HOOK_URL }}
+        shell: python
+        run: |
+          import http.client
+          import os
+          import re
+          import sys
+          from urllib.parse import parse_qsl, urlencode, urlsplit
+
+          sha = os.environ["GITHUB_SHA"]
+          try:
+              url = urlsplit(os.environ.get("RENDER_DEPLOY_HOOK_URL", "").strip())
+              params = parse_qsl(url.query, keep_blank_values=True, strict_parsing=True)
+              if (url.scheme != "https" or url.netloc != "api.render.com" or url.fragment
+                      or not re.fullmatch(r"/deploy/srv-[A-Za-z0-9_-]+", url.path)
+                      or len(params) != 1 or params[0][0] != "key" or not params[0][1]
+                      or not re.fullmatch(r"[0-9a-f]{40}", sha)):
+                  raise ValueError()
+              query = urlencode(params + [("ref", sha)])
+          except ValueError:
+              sys.exit("::error::Render hook secret eksik, biçimi geçersiz veya SHA doğrulanamadı.")
+
+          try:
+              conn = http.client.HTTPSConnection(url.hostname, timeout=30)
+              conn.request("POST", f"{url.path}?{query}", body=b"")
+              status = conn.getresponse().status
+              conn.close()
+          except (OSError, http.client.HTTPException):
+              sys.exit("::error::Render isteğinin sonucu bilinmiyor. Yeniden denemeden önce Events kaydını inceleyin.")
+          if status not in (200, 202):
+              sys.exit(f"::error::Render dağıtım isteğini kabul etmedi (HTTP {status}).")
+          with open(os.environ["GITHUB_STEP_SUMMARY"], "a") as summary:
+              print(f"Render isteği kabul etti (HTTP {status}). Hedef commit `{sha}`. Canlı kontrol bekleniyor.", file=summary)
+
+      - name: Canlı sürümü ve yemek API'sini doğrula
+        if: steps.hook.outcome == 'success'
+        timeout-minutes: 16
+        shell: bash
+        env:
+          SITE: https://menusafe-vusi.onrender.com
+        run: |
+          deadline=$((SECONDS + 900))
+          while (( SECONDS < deadline )); do
+            if revision=$(curl -fs --max-time 12 -H 'Cache-Control: no-cache' -o /dev/null \
+                -w '%{http_code}:%header{x-menusafe-commit}' "$SITE/?revision=$GITHUB_SHA") &&
+               [[ "$revision" == "200:$GITHUB_SHA" ]] &&
+               curl -fs --max-time 12 -H 'Cache-Control: no-cache' "$SITE/api/meals" |
+                 jq -e 'type == "array"' >/dev/null 2>&1; then
+              printf 'Canlı menüde `%s` ve yemek API yanıtı doğrulandı.\n' "$GITHUB_SHA" >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            sleep 15
+          done
+          echo "::error::Hook kabul edildi ancak canlı sürüm veya API doğrulanamadı. Render Events kaydını inceleyin."
+          exit 1
+
+      - name: Dağıtım doğrulanamadığında özeti güncelle
+        if: failure() || cancelled()
+        env:
+          HOOK: ${{ steps.hook.outcome }}
+        run: |
+          printf 'Hook adımı `%s`. Canlı dağıtım doğrulanmadı. Render Events kaydını kontrol edin.\n' "$HOOK" >> "$GITHUB_STEP_SUMMARY"

@@ -2,7 +2,9 @@
 
 MenuSafe, restoran menüsünü yemek adı, içerik, kategori, beslenme tercihi ve alerjen bilgilerine göre filtreleyen bir Spring Boot uygulamasıdır. Proje, yazılım test otomasyonu dersi kapsamında aynı iş kuralının birim, REST API ve tarayıcı düzeyinde nasıl sınandığını ve yerel bir dil modelinin test raporlarını nasıl yorumladığını incelemek için geliştirilmiştir.
 
-**Son yerel doğrulama** · [101 testin tamamı başarılı](#test-otomasyonu-ve-kanıtlar) · Satır kapsamı **%81,07** · Dal kapsamı **%94,12** · Metot kapsamı **%93,94**
+**Son yerel doğrulama** · [101 testin tamamı başarılı](#test-otomasyonu-ve-kanıtlar) · Satır kapsamı **%81,29** · Dal kapsamı **%94,44** · Metot kapsamı **%93,94**
+
+[Canlı menü](https://menusafe-vusi.onrender.com) · [Yemek API'si](https://menusafe-vusi.onrender.com/api/meals)
 
 > **Alerjen uyarısı** — Örnek veriler gerçek restoran alerjen beyanı değildir. Menü ve görseller alerjen güvenliğini garanti etmez.
 
@@ -229,8 +231,8 @@ JUnit 5 birim testlerini, JUnit 6 ise Spring bağlamı, entegrasyon ve E2E testl
 
 | Ölçüt | Kapsanan / toplam | Oran |
 |---|---:|---:|
-| Satır (Line Coverage) | 137 / 169 | %81,07 |
-| Dal (Branch Coverage) | 32 / 34 | %94,12 |
+| Satır (Line Coverage) | 139 / 171 | %81,29 |
+| Dal (Branch Coverage) | 34 / 36 | %94,44 |
 | Metot (Method Coverage) | 62 / 66 | %93,94 |
 
 JaCoCo uygulamanın Java kodunu ölçer. Tarayıcıdaki JavaScript ve test kaynaklarındaki analiz ajanı bu oranlara dahil değildir. `verify` sonrasında rapor `target/site/jacoco/index.html` konumundadır. Test çıktıları `target/surefire-reports/` ve `target/failsafe-reports/` altında, hata ekran görüntüleri varsa `target/screenshots/` altında bulunur.
@@ -257,7 +259,7 @@ Varsayılan adres `http://localhost:11434`, çıktı dosyası `target/ai-reports
 - [Kasıtlı başarısızlık analizi](docs/test-evidence/failure-analysis.md) — Geçici bir test, `allergensKnown=false` değeri için yanlışlıkla `true` bekleyecek şekilde tasarlandı. Model sınıfı, metodu ve değer uyuşmazlığını belirledi.
 - [Orijinal Surefire hata çıktısı](docs/test-evidence/failure-surefire.txt) — İzole deneyde Maven çıkış kodu `1` oldu. Geçici test sonrasında kaldırıldı ve 70 testlik toplama dahil edilmedi.
 
-## GitHub Actions ile sürekli entegrasyon
+## GitHub Actions ve Render ile CI/CD
 
 [MenuSafe CI](.github/workflows/ci.yml) her dala yapılan push işleminde, `main` hedefli pull request açıldığında, yeniden açıldığında veya yeni commit ile güncellendiğinde çalışır. Manuel çalıştırmak için workflow varsayılan dala eklendikten sonra [Actions → MenuSafe CI](https://github.com/elifiremm/MenuSafe/actions/workflows/ci.yml) sayfasından **Run workflow** seçilir.
 
@@ -281,6 +283,30 @@ Maven, rapor denetimi, Ollama, model ve ajan durumları ayrı gösterilir. Test 
 
 Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çıkarıp `site/jacoco/index.html` dosyasını açın. Rapor oluşturulmadan duran adımlar için arşiv bulunmayabilir. Spring Security entegrasyonu sonrasındaki Ubuntu çalıştırmasında 101 test ve gerçek model analizi başarıyla tamamlandı. Docker imajı bu CI işinde oluşturulmaz.
 
+### Render yapılandırması
+
+1. Render Web Service'i GitHub'daki MenuSafe deposunun `main` dalına bağlayın. Docker çalışma ortamını ve kökteki [Dockerfile](Dockerfile) dosyasını kullanın. **Auto-Deploy** ayarını **Off** tutun. Böylece push işlemi CI tamamlanmadan bağımsız dağıtım başlatmaz.
+2. Yönetici hesabı için `MENUSAFE_ADMIN_USERNAME` ve `MENUSAFE_ADMIN_PASSWORD` değerlerini Render ortamında yönetin. Render'ın sağladığı [`RENDER_GIT_COMMIT`](https://render.com/docs/environment-variables) değerini elle tanımlamayın.
+3. Render servis ayarlarındaki [Deploy Hook](https://render.com/docs/deploy-hooks) adresini GitHub deposunda **Settings → Secrets and variables → Actions → Repository secrets** altında `RENDER_DEPLOY_HOOK_URL` adıyla saklayın. Render'ın verdiği özgün adresi kullanın. Commit parametresini workflow ekler. Adresi dosyalara veya günlüklere yazmayın.
+
+### Dağıtım koşulları ve doğrulama
+
+`main` dalına push → `verify` → güncel commit kontrolü → Render isteği → canlı sürüm ve API kontrolü.
+
+- `deploy` işi yalnızca `main` push'unda `verify` bütünüyle başarılı olursa çalışır. Pull request, diğer dallar, manuel çalıştırma, dal silme, iptal veya CI hatasında dağıtım başlatılmaz.
+- `menusafe-render-production` grubu aynı anda tek dağıtım işine izin verir. Yeni push devam eden işi iptal etmez. İş başladığında `main` ilerlemişse eski commit atlanır. Hook isteği doğrulanmış tam `GITHUB_SHA` değerini `ref` olarak gönderir. Kontrolden sonra yeni bir push gelse bile hedef değişmez.
+- Secret yalnızca hook adımına verilir. HTTP 200 başlatmayı, 202 sıraya alınmayı bildirir. Diğer durum kodları ve bağlantı hataları işi başarısız kılar. Belirsiz ağ sonucunda otomatik tekrar yapılmaz. Önce Render **Events** ekranını kontrol edin.
+- Kabul sonrası yaklaşık 15 dakika boyunca ana sayfanın HTTP 200 yanıtındaki `X-MenuSafe-Commit` başlığı hedef SHA ile karşılaştırılır. Ardından `GET /api/meals` yanıtının JSON dizisi olduğu denetlenir. Eski sürümün erişilebilir kalması tek başına yeterli değildir. Süre dolarsa `deploy` başarısız olur. Sonuçları GitHub **Job Summary** ve Render **Events** üzerinden inceleyin.
+- Bu kontrol hedef sürümün canlı istekleri yanıtladığını gösterir. Aynı SHA yeniden dağıtılıyorsa iki dağıtımı ayırt edemez. Hook kabul edildikten sonra GitHub işini iptal etmek Render'daki işlemi geri almaz.
+
+İlk Render yayını tamamlandı. Yeni CD akışının gerçek push ve hook ile uçtan uca doğrulaması henüz yapılmadı.
+
+### Ücretsiz Render planında veri kalıcılığı
+
+[Render Free web servisi](https://render.com/docs/free) 15 dakika gelen trafik almazsa uykuya geçer. İlk istekte uyanması yaklaşık bir dakika sürebilir. Dosya sistemi geçicidir. Uykuya geçiş, yeniden başlatma veya yeni dağıtım sırasında H2 dosyasındaki eklemeler, düzenlemeler ve silmeler kaybolabilir. Boş veritabanıyla başlandığında örnek menü yeniden yüklenir.
+
+**Kalıcı menü verilerini yalnızca bu serviste saklamayın.** Yerel Compose volume'ü Render'a taşınmaz. Ücretsiz web servisine kalıcı disk bağlanamaz. Kalıcılık için harici kalıcı veritabanı veya kalıcı disk destekleyen bir plan gerekir.
+
 ## Görseller ve lisanslar
 
 [20 yerel yemek fotoğrafı](src/main/resources/static/images/meals/) Wikimedia Commons üzerinden alınmış, kırpılmış ve JPEG olarak sıkıştırılmıştır. Her görsel kendi CC BY, CC BY-SA veya CC0 koşullarına tabidir. [Kaynak ve lisans listesi](src/main/resources/static/images/meals/sources.html) eser adlarını, fotoğraf sahiplerini ve özgün bağlantıları içerir. Uygulama çalışırken [kaynak sayfası](http://localhost:8080/images/meals/sources.html) tarayıcıda açılabilir.
@@ -289,7 +315,7 @@ Fotoğraflar temsilidir. Fıstıklı Muz için yalnızca muz dilimlerinin yakın
 
 ## Mevcut sınırlamalar
 
-- Tek yönetici hesabı vardır. İnternete açmadan önce HTTPS, güvenli oturum çerezleri, gizli bilgi yönetimi ve giriş denemesi sınırları yayın ortamında ayrıca ele alınmalıdır.
-- H2 dosyası yerel geliştirme içindir. Örnek veriler gerçek restoran beyanı olarak kullanılamaz.
+- Tek yönetici hesabı vardır. Oturum çerezleri, gizli bilgi yönetimi ve giriş denemesi sınırları yayın ortamında ayrıca değerlendirilmelidir.
+- Ücretsiz Render ortamında H2 verileri geçicidir. Örnek veriler gerçek restoran beyanı olarak kullanılamaz.
 - Dil modeli yanlış çıkarımlar yapabilir. Öneriler, XML sonuçları ve kaynak koduyla karşılaştırılmalıdır.
-- Docker Compose yapılandırması yerel kullanım içindir. Sürekli teslim ve canlı ortama dağıtım henüz yapılandırılmamıştır.
+- Docker Compose yapılandırması yerel kullanım içindir. Render, Dockerfile üzerinden imajı kendi ortamında oluşturur.

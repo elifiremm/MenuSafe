@@ -1,0 +1,12 @@
+**
+!pom.xml
+!mvnw
+!.mvn/wrapper/maven-wrapper.properties
+!src/main/java/**/*.java
+!src/main/resources/application.properties
+!src/main/resources/templates/*.html
+!src/main/resources/static/css/*.css
+!src/main/resources/static/js/*.js
+!src/main/resources/static/images/*.svg
+!src/main/resources/static/images/meals/*.jpg
+!src/main/resources/static/images/meals/sources.html

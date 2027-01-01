@@ -33,6 +33,10 @@ Vejetaryen seçiminde vegan yemekler de listelenir. Vegan seçiminde yalnız veg
 
 ## Kurulum ve çalıştırma
 
+Uygulamayı [Docker Compose ile](#docker-compose-ile-yerel-kurulum) veya doğrudan Java ile çalıştırabilirsiniz. İki yöntem farklı H2 veritabanları kullanır.
+
+### Java ile yerel kurulum
+
 JDK 21 ve Git gereklidir. Maven Wrapper projeye dahildir. İlk çalıştırmada Maven ve bağımlılıkları için internet erişimi gerekir. Ollama yalnızca isteğe bağlı test analizi için kullanılır.
 
 ```sh
@@ -76,6 +80,57 @@ Yönetimi etkinleştirmek için aşağıdaki komutları proje kökünde **Bash v
 - Yönetici hesabı bellekte tutulur. Uygulama başlangıçta parolayı BCrypt ile özetler. H2'ye kullanıcı kaydı yazılmaz. Parolayı değiştirmek için ortam değerini yenileyip uygulamayı yeniden başlatın. Gerçek parolayı kaynak koduna, testlere veya Git'e eklemeyin.
 - [Yönetim paneli](http://localhost:8080/admin) oturum yoksa `/login` sayfasına yönlendirir. **Çıkış yap** düğmesi CSRF korumalı `POST /logout` ile oturumu sonlandırır. Oturum süresi dolduğunda paneli yenileyip yeniden giriş yapın.
 - Testler ayrı bellek veritabanları ve çalıştırma sırasında üretilen geçici bir yönetici parolası kullanır. CI için yönetici sırrı gerekmez.
+
+## Docker Compose ile yerel kurulum
+
+macOS Apple Silicon için [Docker Desktop'ın Apple Silicon sürümünü](https://docs.docker.com/desktop/setup/install/mac-install/) kurup açın. Ubuntu için [Docker Engine ve Compose eklentisini](https://docs.docker.com/engine/install/ubuntu/) kurun. Docker ile çalıştırmak için bilgisayarda ayrıca JDK, Maven veya Ollama gerekmez.
+
+Proje kökünde Docker motorunu ve Compose sürümünü kontrol edin. İlk derlemede taban imajlarını ve Maven bağımlılıklarını indirmek için internet erişimi gerekir.
+
+```sh
+docker version
+docker compose version
+docker compose config --quiet
+docker compose up -d --build --wait
+docker compose ps
+curl -fsS http://127.0.0.1:8080/api/meals
+```
+
+[Menü](http://127.0.0.1:8080/) yalnızca yerel makineye açılır. Yönetici değişkenleri tanımlı değilse menü çalışır ve yazma işlemleri kapalı kalır. 8080 kullanımda ise `MENUSAFE_PORT=8081 docker compose up -d --build --wait` ile başlatın ve tarayıcıda 8081 portunu kullanın. Container içindeki port her zaman 8080'dir.
+
+### Yöneticiyle çalıştırma
+
+Compose, `MENUSAFE_ADMIN_USERNAME` ve `MENUSAFE_ADMIN_PASSWORD` değerlerini çalışma anında alır. Bunları terminal ortamından verebilir veya yerel geliştirme için [.env.example](.env.example) dosyasından özel bir `.env` oluşturabilirsiniz. Aşağıdaki komut mevcut dosyanın üzerine yazmaz.
+
+```sh
+(umask 077 && cp -n .env.example .env)
+```
+
+Dosyayı bir editörde açın ve [yönetici hesabı kurallarına](#yönetici-hesabı-ve-oturum-güvenliği) uygun iki değeri de doldurun. `$` gibi özel karakterlerin Compose tarafından yorumlanmaması için değeri tek tırnak içine alın. Terminalde dışa aktarılan değişkenler `.env` değerlerinden önceliklidir. Değişiklikleri uygulayıp [yönetim paneline](http://127.0.0.1:8080/admin) giriş yapın.
+
+```sh
+docker compose up -d --build --force-recreate --wait
+docker compose logs --tail=80 menusafe
+```
+
+`.env` düz metindir. Git ve Docker derleme bağlamının dışındadır. Dosyayı, değişkenleri gösteren `docker compose config` çıktısını veya ham `docker inspect` çıktısını paylaşmayın. Docker erişimi olan kişiler container ortam değişkenlerini görebilir.
+
+### H2 verisini koruma
+
+Compose, `menu-data` adlı volume'ü `/app/data` dizinine bağlar. H2 dosyası `/app/data/menusafe.mv.db` içinde kalır. Bilgisayardaki `./data` klasörü bağlanmaz. Aynı Compose proje adını kullanarak aşağıdaki komutlarla container'ı kaldırıp kayıtları koruyarak yeniden başlatabilirsiniz.
+
+```sh
+docker compose down
+docker compose up -d --wait
+```
+
+**Dikkat:** `docker compose down --volumes` bu projedeki kalıcı H2 verisini de siler. Kayıtları korumak için `--volumes` kullanmayın.
+
+### İmaj ve sağlık kontrolü
+
+[Dockerfile](Dockerfile) ilk aşamada Temurin JDK 21 ve Maven Wrapper ile çalıştırılabilir JAR üretir. Maven önbelleği BuildKit üzerinde tutulur. İkinci aşamada Temurin JRE 21 Alpine üzerine yalnızca uygulama JAR'ı kopyalanır. İşlem `10001:10001` kimliğiyle çalışır. Sağlık kontrolü her 15 saniyede bir container içinden `GET /api/meals` çağırarak uygulamanın ve H2 sorgusunun yanıt verdiğini kontrol eder.
+
+Linux ARM64 ve AMD64 imajları desteklenir. Apple Silicon'da ARM64 doğal olarak, AMD64 ise emülasyonla sınandı. İmaj derlemesi testleri atlar. [Otomatik testler](#test-otomasyonu-ve-kanıtlar) ve gerçek Ollama analizi mevcut CI akışında ayrı çalışır.
 
 ## Teknolojiler ve mimari
 
@@ -224,7 +279,7 @@ Maven, rapor denetimi, Ollama, model ve ajan durumları ayrı gösterilir. Test 
 | `test-reports` | Surefire ve Failsafe XML ve metin raporları, JaCoCo HTML dizini, XML ve CSV, varsa Selenium hata görüntüleri |
 | `ai-analysis` | Ajanın yazdığı `analysis.md`. Analiz başarısızsa dosya yalnızca XML özetini ve hata açıklamasını içerebilir. |
 
-Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çıkarıp `site/jacoco/index.html` dosyasını açın. Rapor oluşturulmadan duran adımlar için arşiv bulunmayabilir. Güvenlik entegrasyonu öncesindeki Ubuntu çalıştırmasında 70 test ve gerçek model analizi 3 dakika 10 saniyede tamamlandı. Güvenlik değişiklikleri için güncel GitHub Actions sonucunu ayrıca kontrol edin.
+Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çıkarıp `site/jacoco/index.html` dosyasını açın. Rapor oluşturulmadan duran adımlar için arşiv bulunmayabilir. Spring Security entegrasyonu sonrasındaki Ubuntu çalıştırmasında 101 test ve gerçek model analizi başarıyla tamamlandı. Docker imajı bu CI işinde oluşturulmaz.
 
 ## Görseller ve lisanslar
 
@@ -237,4 +292,4 @@ Fotoğraflar temsilidir. Fıstıklı Muz için yalnızca muz dilimlerinin yakın
 - Tek yönetici hesabı vardır. İnternete açmadan önce HTTPS, güvenli oturum çerezleri, gizli bilgi yönetimi ve giriş denemesi sınırları yayın ortamında ayrıca ele alınmalıdır.
 - H2 dosyası yerel geliştirme içindir. Örnek veriler gerçek restoran beyanı olarak kullanılamaz.
 - Dil modeli yanlış çıkarımlar yapabilir. Öneriler, XML sonuçları ve kaynak koduyla karşılaştırılmalıdır.
-- Docker, sürekli teslim ve canlı ortama dağıtım henüz yapılandırılmamıştır.
+- Docker Compose yapılandırması yerel kullanım içindir. Sürekli teslim ve canlı ortama dağıtım henüz yapılandırılmamıştır.

@@ -1,0 +1,13 @@
+services:
+  menusafe:
+    build: .
+    ports:
+      - "127.0.0.1:${MENUSAFE_PORT:-8080}:8080"
+    environment:
+      MENUSAFE_ADMIN_USERNAME: "${MENUSAFE_ADMIN_USERNAME:-}"
+      MENUSAFE_ADMIN_PASSWORD: "${MENUSAFE_ADMIN_PASSWORD:-}"
+    volumes:
+      - menu-data:/app/data
+
+volumes:
+  menu-data:

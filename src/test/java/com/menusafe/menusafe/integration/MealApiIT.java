@@ -1,5 +1,6 @@
 package com.menusafe.menusafe.integration;
 
+import com.menusafe.menusafe.TestAdmin;
 import com.menusafe.menusafe.model.Allergen;
 import com.menusafe.menusafe.model.Category;
 import com.menusafe.menusafe.model.DietType;
@@ -15,6 +16,7 @@ import org.springframework.boot.webmvc.test.autoconfigure.AutoConfigureMockMvc;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.RequestBuilder;
 import org.springframework.test.web.servlet.ResultActions;
+import org.springframework.test.web.servlet.request.MockHttpServletRequestBuilder;
 import org.springframework.transaction.annotation.Transactional;
 
 import java.math.BigDecimal;
@@ -26,13 +28,15 @@ import static com.menusafe.menusafe.model.DietType.*;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.springframework.http.MediaType.APPLICATION_JSON;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.csrf;
+import static org.springframework.security.test.web.servlet.request.SecurityMockMvcRequestPostProcessors.user;
 import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
 import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
 @AutoConfigureMockMvc
 @Transactional
-class MealApiIT {
+class MealApiIT implements TestAdmin {
     private static final String MEALS = "/api/meals";
     private static final String DETAIL = MEALS + "/{id}";
     private static final String REQUEST = """
@@ -97,8 +101,12 @@ class MealApiIT {
                 .andExpect(jsonPath("$.errors").isArray());
     }
 
+    private MockHttpServletRequestBuilder asAdmin(MockHttpServletRequestBuilder request) {
+        return request.with(user(USERNAME).roles("ADMIN")).with(csrf().asHeader());
+    }
+
     private void expectInvalidBody(String body, String message) throws Exception {
-        badRequest(post(MEALS).contentType(APPLICATION_JSON).content(body))
+        badRequest(asAdmin(post(MEALS)).contentType(APPLICATION_JSON).content(body))
                 .andExpect(jsonPath("$.message").value("Lütfen girilen bilgileri kontrol edin."))
                 .andExpect(jsonPath("$.errors", containsInAnyOrder(message)));
         assertThat(repository.count()).isZero();
@@ -136,7 +144,7 @@ class MealApiIT {
 
     @Test
     void postPersistsMealAndReturnsGeneratedId() throws Exception {
-        ResultActions result = mvc.perform(post(MEALS).contentType(APPLICATION_JSON).content(REQUEST))
+        ResultActions result = mvc.perform(asAdmin(post(MEALS)).contentType(APPLICATION_JSON).content(REQUEST))
                 .andExpect(status().isCreated())
                 .andExpect(jsonPath("$.name").value("Mercimek Çorbası"));
 
@@ -160,7 +168,7 @@ class MealApiIT {
     void putUpdatesSameRowAndReplacesAllergens() throws Exception {
         Long id = insertPide();
 
-        mvc.perform(put(DETAIL, id).contentType(APPLICATION_JSON).content(REQUEST))
+        mvc.perform(asAdmin(put(DETAIL, id)).contentType(APPLICATION_JSON).content(REQUEST))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.id").value(id.intValue()))
                 .andExpect(jsonPath("$.allergens", containsInAnyOrder("CELERY")));
@@ -178,7 +186,7 @@ class MealApiIT {
         Long otherId = insert("Su", "Su", BEVERAGE, VEGAN, true);
         Long id = insertPide();
 
-        mvc.perform(delete(DETAIL, id))
+        mvc.perform(asAdmin(delete(DETAIL, id)))
                 .andExpect(status().isNoContent())
                 .andExpect(content().string(""));
 
@@ -199,7 +207,7 @@ class MealApiIT {
 
     @Test
     void postRejectsInvalidDietType() throws Exception {
-        badRequest(post(MEALS).contentType(APPLICATION_JSON).content(REQUEST.replace("VEGAN", "INVALID")))
+        badRequest(asAdmin(post(MEALS)).contentType(APPLICATION_JSON).content(REQUEST.replace("VEGAN", "INVALID")))
                 .andExpect(jsonPath("$.message").value("İstek biçimi veya alan değeri geçersiz."))
                 .andExpect(jsonPath("$.errors").isEmpty());
         assertThat(repository.count()).isZero();
@@ -221,7 +229,7 @@ class MealApiIT {
 
     @Test
     void putMissingMealReturnsNotFoundWithoutInserting() throws Exception {
-        expectNotFound(put(DETAIL, 999999).contentType(APPLICATION_JSON).content(REQUEST));
+        expectNotFound(asAdmin(put(DETAIL, 999999)).contentType(APPLICATION_JSON).content(REQUEST));
 
         assertThat(repository.count()).isZero();
     }
@@ -230,7 +238,7 @@ class MealApiIT {
     void deleteMissingMealReturnsNotFoundWithoutRemovingOtherRows() throws Exception {
         Long id = insertPide();
 
-        expectNotFound(delete(DETAIL, 999999));
+        expectNotFound(asAdmin(delete(DETAIL, 999999)));
 
         assertThat(repository.existsById(id)).isTrue();
     }

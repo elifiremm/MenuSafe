@@ -2,7 +2,7 @@
 
 MenuSafe, restoran menüsünü yemek adı, içerik, kategori, beslenme tercihi ve alerjen bilgilerine göre filtreleyen bir Spring Boot uygulamasıdır. Proje, yazılım test otomasyonu dersi kapsamında aynı iş kuralının birim, REST API ve tarayıcı düzeyinde nasıl sınandığını ve yerel bir dil modelinin test raporlarını nasıl yorumladığını incelemek için geliştirilmiştir.
 
-**Belgelenen test çalıştırması:** [70 testin tamamı başarılı](docs/test-evidence/analysis.md) · Satır kapsamı **%75,38** · Dal kapsamı **%90** · Metot kapsamı **%92,59**
+**Son yerel doğrulama** · [101 testin tamamı başarılı](#test-otomasyonu-ve-kanıtlar) · Satır kapsamı **%81,07** · Dal kapsamı **%94,12** · Metot kapsamı **%93,94**
 
 > **Alerjen uyarısı** — Örnek veriler gerçek restoran alerjen beyanı değildir. Menü ve görseller alerjen güvenliğini garanti etmez.
 
@@ -16,6 +16,7 @@ MenuSafe, restoran menüsünü yemek adı, içerik, kategori, beslenme tercihi v
 
 **Yönetim paneli (`/admin`)**
 
+- Yönetici oturumu açma ve güvenli çıkış.
 - Yemekleri listeleme, ekleme, düzenleme ve onayla silme.
 - İçerik, fiyat, kategori, görsel, beslenme türü ve alerjen bilgilerinin yönetimi.
 - Form doğrulama, Türkçe hata mesajları ve işlem bildirimleri.
@@ -46,16 +47,41 @@ cd MenuSafe
 | Yerel adres | İçerik |
 |---|---|
 | [Ana menü](http://localhost:8080/) | Yemekler ve filtreler |
-| [Yönetim paneli](http://localhost:8080/admin) | Geliştirme ve test amaçlı kayıt yönetimi |
+| [Yönetim paneli](http://localhost:8080/admin) | Yönetici girişi ve yemek yönetimi |
 | [REST API](http://localhost:8080/api/meals) | JSON biçiminde menü |
 
 Geliştirme verileri `./data/menusafe.mv.db` dosyasında tutulur. Uygulama başlarken yemek tablosu boşsa 20 örnek kayıt eklenir. Tüm yemekler silinirse sonraki başlatmada örnekler yeniden yüklenir. Testlerde ayrı, bellek içi H2 veritabanları kullanılır.
+
+### Yönetici hesabı ve oturum güvenliği
+
+Menüyü görüntülemek, aramak ve filtrelemek için hesap gerekmez. Spring Security, `/admin` sayfasını ve yemek yazma işlemlerini sunucuda `ADMIN` rolüyle sınırlar. İki ortam değişkeni de boşsa uygulama yönetici hesabı olmadan açılır. Hazır parola veya kayıt ekranı yoktur.
+
+Yönetici hesabı olmadan başlatmak için iki değişkenin de tanımsız olduğu bir terminalde `./mvnw spring-boot:run` çalıştırın. Bu durumda menü ve okuma API'si açıktır. Yönetim paneli giriş ister ve yemek ekleme, düzenleme, silme işlemleri engellenir.
+
+Yönetimi etkinleştirmek için aşağıdaki komutları proje kökünde **Bash veya zsh** ile çalıştırın. Parola ekranda veya komut geçmişinde görünmez. Alt kabukta ayarlanan değerler uygulama kapandığında ana kabuğa aktarılmaz.
+
+```bash
+(
+  printf 'Yönetici adı: '
+  IFS= read -r MENUSAFE_ADMIN_USERNAME
+  printf 'Yönetici parolası: '
+  IFS= read -rs MENUSAFE_ADMIN_PASSWORD
+  printf '\n'
+  export MENUSAFE_ADMIN_USERNAME MENUSAFE_ADMIN_PASSWORD
+  ./mvnw spring-boot:run
+)
+```
+
+- Benzersiz, rastgele bir parola kullanın. Parola en az 16 Unicode kod noktası ve UTF-8 olarak en fazla 72 bayt olmalıdır. Örneğin `ş` bir kod noktası ve iki bayttır. Tek değişken girilirse veya parola bu koşulları sağlamazsa başlatma durur.
+- Yönetici hesabı bellekte tutulur. Uygulama başlangıçta parolayı BCrypt ile özetler. H2'ye kullanıcı kaydı yazılmaz. Parolayı değiştirmek için ortam değerini yenileyip uygulamayı yeniden başlatın. Gerçek parolayı kaynak koduna, testlere veya Git'e eklemeyin.
+- [Yönetim paneli](http://localhost:8080/admin) oturum yoksa `/login` sayfasına yönlendirir. **Çıkış yap** düğmesi CSRF korumalı `POST /logout` ile oturumu sonlandırır. Oturum süresi dolduğunda paneli yenileyip yeniden giriş yapın.
+- Testler ayrı bellek veritabanları ve çalıştırma sırasında üretilen geçici bir yönetici parolası kullanır. CI için yönetici sırrı gerekmez.
 
 ## Teknolojiler ve mimari
 
 | Katman | Teknolojiler |
 |---|---|
-| Uygulama | Java 21, Spring Boot 4.2.0, Spring MVC, Jakarta Validation |
+| Uygulama | Java 21, Spring Boot 4.2.0, Spring MVC, Spring Security, Jakarta Validation |
 | Veri erişimi | Spring Data JPA, Hibernate, H2 |
 | Arayüz | Thymeleaf, HTML5, CSS3, Vanilla JavaScript, Fetch API |
 | Test | JUnit Jupiter 5 ve 6, Mockito, MockMvc, Selenium WebDriver, Selenium Manager |
@@ -68,7 +94,7 @@ Spring MVC sayfaları Thymeleaf ile sunar. Tarayıcı, menü ve yönetim işleml
 src/
 ├── main/
 │   ├── java/com/menusafe/menusafe/
-│   │   ├── config/                 Örnek menü verileri
+│   │   ├── config/                 Güvenlik ve örnek menü verileri
 │   │   ├── controller/             MVC sayfaları ve REST API
 │   │   ├── dto/                    İstek, filtre ve yanıt nesneleri
 │   │   ├── exception/              Hata yönetimi
@@ -89,6 +115,8 @@ docs/test-evidence/                 Saklanan test ve analiz raporları
 ```
 
 ## REST API
+
+İki GET uç noktası herkese açıktır. POST, PUT ve DELETE için yönetici oturumu ve geçerli CSRF belirteci gerekir. Panel, Thymeleaf'in sağladığı belirteci `_csrf_header` meta etiketinde belirtilen başlıkla gönderir. Geçerli belirteçle oturumsuz yazma isteği `401`, yetersiz rol veya eksik/geçersiz belirteç `403` döndürür. CSRF denetimi önce çalıştığı için belirteçsiz anonim istek de `403` alabilir.
 
 | Yöntem | Yol | İşlem | Başarılı yanıt |
 |---|---|---|---|
@@ -115,16 +143,19 @@ curl 'http://localhost:8080/api/meals?search=limon&category=SALAD&dietType=VEGET
 
 ## Test otomasyonu ve kanıtlar
 
-13 Aralık 2026 tarihli yerel çalıştırmada **70 test başarılı oldu**. Başarısız, hatalı veya atlanmış test yoktu. Sayılar [arşivlenen rapora](docs/test-evidence/analysis.md) aittir ve canlı CI durumu göstermez.
+1 Ocak 2027 tarihli yerel Java 21 çalıştırmasında **101 test geçti**. Başarısız, hatalı veya atlanmış test yoktu. [Arşivlenen 70 testlik rapor](docs/test-evidence/analysis.md) güvenlik entegrasyonundan önceki sürüme aittir.
 
 | Test grubu | Adet | Doğrulanan davranış |
 |---|---:|---|
 | Uygulama birim testleri | 20 | Servis işlemleri, DTO dönüşümleri, doğrulama ve sınır değerleri |
+| Güvenlik birim testleri | 8 | Eksik kimlik bilgileri, Unicode ve UTF-8 sınırları, BCrypt doğrulaması ve yönetici rolü |
 | AI Agent birim testleri | 10 | XML ayrıştırma, sayaçlar, güvenilmeyen girdi ve bağlantı hataları |
 | Spring Context Test | 1 | Uygulama bağlamının yüklenmesi |
-| Integration Test | 25 | MockMvc, REST API, JPA ve H2 üzerinden filtreler ve hata yanıtları |
-| Selenium E2E Test | 14 | Chrome üzerinden menü ve yönetim paneli akışları |
-| **Toplam** | **70** | **70 başarılı** |
+| Yemek API entegrasyonu | 25 | MockMvc, REST API, JPA ve H2 üzerinden CRUD, filtreler ve hata yanıtları |
+| Güvenlik entegrasyonu | 16 | Oturum, roller, CSRF ve yönetim işlemleri |
+| Yönetici hesabı olmadan entegrasyon | 5 | Menü ve arama açık kalır, yönetici girişi ve API yazma işlemleri engellenir |
+| Selenium E2E Test | 16 | Chrome üzerinden menü, yönetim, hatalı giriş ve çıkış akışları |
+| **Toplam** | **101** | **101 başarılı** |
 
 JUnit 5 birim testlerini, JUnit 6 ise Spring bağlamı, entegrasyon ve E2E testlerini çalıştırır. Selenium Manager, Chrome ve ChromeDriver'ı yönetir. İlk indirme için ağ erişimi gerekebilir. E2E testleri uygulamayı rastgele portta başlatır ve her testten sonra tarayıcıyı ve test verilerini temizler.
 
@@ -133,7 +164,7 @@ JUnit 5 birim testlerini, JUnit 6 ise Spring bağlamı, entegrasyon ve E2E testl
 ./mvnw clean test
 
 # Tüm testler ve birleşik JaCoCo raporu
-./mvnw clean verify -Dheadless=true
+./mvnw -B clean verify -Dheadless=true
 
 # Yalnız Selenium testleri, görünür Chrome penceresiyle
 ./mvnw test-compile failsafe:integration-test failsafe:verify -Dit.test=MenuSafeE2EIT -Dheadless=false
@@ -143,9 +174,9 @@ JUnit 5 birim testlerini, JUnit 6 ise Spring bağlamı, entegrasyon ve E2E testl
 
 | Ölçüt | Kapsanan / toplam | Oran |
 |---|---:|---:|
-| Satır (Line Coverage) | 98 / 130 | %75,38 |
-| Dal (Branch Coverage) | 18 / 20 | %90 |
-| Metot (Method Coverage) | 50 / 54 | %92,59 |
+| Satır (Line Coverage) | 137 / 169 | %81,07 |
+| Dal (Branch Coverage) | 32 / 34 | %94,12 |
+| Metot (Method Coverage) | 62 / 66 | %93,94 |
 
 JaCoCo uygulamanın Java kodunu ölçer. Tarayıcıdaki JavaScript ve test kaynaklarındaki analiz ajanı bu oranlara dahil değildir. `verify` sonrasında rapor `target/site/jacoco/index.html` konumundadır. Test çıktıları `target/surefire-reports/` ve `target/failsafe-reports/` altında, hata ekran görüntüleri varsa `target/screenshots/` altında bulunur.
 
@@ -158,7 +189,7 @@ Ollama kurulu olmalıdır. Sunucu çalışmıyorsa ayrı bir terminalde `ollama 
 ```sh
 ollama pull qwen2.5-coder:3b
 ./mvnw clean verify -Dheadless=true
-./mvnw test-compile exec:java@analyze
+./mvnw -B test-compile exec:java@analyze
 ```
 
 Testler başarısız olursa da son komutu ayrıca çalıştırabilirsiniz. Arada `clean` çalıştırmak hata kanıtlarını siler. Ajanın çıkış kodu analiz işlemini, Maven test komutunun çıkış kodu test sonucunu ifade eder.
@@ -179,7 +210,7 @@ Varsayılan adres `http://localhost:11434`, çıktı dosyası `target/ai-reports
 
 1. `verify` işi GitHub tarafından sağlanan Ubuntu 24.04 ortamında Temurin JDK 21 kurar, Maven bağımlılıklarını önbelleğe alır ve Chrome ile ChromeDriver sürümlerini kontrol eder. Depo izni `contents: read` ile sınırlıdır.
 2. `./mvnw -B clean verify -Dheadless=true` komutu birim, Spring Context, entegrasyon ve Selenium testlerini çalıştırır. Testler mevcut izole H2 bellek veritabanlarını kullanır.
-3. [Rapor denetimi](.github/scripts/ci_reports.py) güncel Surefire ve Failsafe XML kayıtlarını sayar, JaCoCo sayaçlarını okur ve sonuçları **Job Summary** bölümüne yazar. Grup başına alt sınırlar sırasıyla 30, 1, 25 ve 14 testtir. Testler yeniden düzenlenirse bu sınırlar ve grup eşleştirmeleri de gözden geçirilmelidir. Eksik, eski veya tutarsız raporlar ve atlanan testler doğrulamayı başarısız kılar. Maven erken durursa kapsam kısmi olabilir.
+3. [Rapor denetimi](.github/scripts/ci_reports.py) güncel Surefire ve Failsafe XML kayıtlarını sayar, JaCoCo sayaçlarını okur ve sonuçları **Job Summary** bölümüne yazar. Grup başına alt sınırlar 38 birim, 1 Spring Context, 46 entegrasyon ve 16 Selenium testidir. Testler yeniden düzenlenirse bu sınırlar ve grup eşleştirmeleri de gözden geçirilmelidir. Eksik, eski veya tutarsız raporlar ve atlanan testler doğrulamayı başarısız kılar. Maven erken durursa kapsam kısmi olabilir.
 4. Kullanılabilir test raporu varsa Maven başarısız olsa bile aynı runner üzerinde Ollama 0.40.22 kurulur. SHA-256 kontrolü, sunucu sağlık kontrolü ve `qwen2.5-coder:3b` ile gerçek yanıt denemesinden sonra `./mvnw -B test-compile exec:java@analyze` çalışır. Raporlar arada temizlenmez. Eski rapor saptanırsa veya okunabilir test kaydı yoksa analiz atlanır. Yerel Ollama sunucusu veya API anahtarı gerekmez.
 
 Maven, rapor denetimi, Ollama, model ve ajan durumları ayrı gösterilir. Test hatası varsa analiz başarılı olsa bile `verify` işi başarısız olur. Kurulum, model veya analiz hatası da işi başarısız kılar ve Maven sonucunu değiştirmez. Model önerileri test kanıtı sayılmaz.
@@ -193,7 +224,7 @@ Maven, rapor denetimi, Ollama, model ve ajan durumları ayrı gösterilir. Test 
 | `test-reports` | Surefire ve Failsafe XML ve metin raporları, JaCoCo HTML dizini, XML ve CSV, varsa Selenium hata görüntüleri |
 | `ai-analysis` | Ajanın yazdığı `analysis.md`. Analiz başarısızsa dosya yalnızca XML özetini ve hata açıklamasını içerebilir. |
 
-Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çıkarıp `site/jacoco/index.html` dosyasını açın. Rapor oluşturulmadan duran adımlar için arşiv bulunmayabilir. Yukarıdaki 70 test ve kapsam değerleri yerel çalıştırmaya aittir. Ubuntu üzerindeki ilk GitHub Actions çalıştırması henüz doğrulanmamıştır.
+Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çıkarıp `site/jacoco/index.html` dosyasını açın. Rapor oluşturulmadan duran adımlar için arşiv bulunmayabilir. Güvenlik entegrasyonu öncesindeki Ubuntu çalıştırmasında 70 test ve gerçek model analizi 3 dakika 10 saniyede tamamlandı. Güvenlik değişiklikleri için güncel GitHub Actions sonucunu ayrıca kontrol edin.
 
 ## Görseller ve lisanslar
 
@@ -203,7 +234,7 @@ Fotoğraflar temsilidir. Fıstıklı Muz için yalnızca muz dilimlerinin yakın
 
 ## Mevcut sınırlamalar
 
-- Yönetim paneli ve yazma işlemleri için kimlik doğrulaması veya yetkilendirme yoktur. Uygulama bu haliyle herkese açık bir ortamda yayımlanmamalıdır.
+- Tek yönetici hesabı vardır. İnternete açmadan önce HTTPS, güvenli oturum çerezleri, gizli bilgi yönetimi ve giriş denemesi sınırları yayın ortamında ayrıca ele alınmalıdır.
 - H2 dosyası yerel geliştirme içindir. Örnek veriler gerçek restoran beyanı olarak kullanılamaz.
 - Dil modeli yanlış çıkarımlar yapabilir. Öneriler, XML sonuçları ve kaynak koduyla karşılaştırılmalıdır.
 - Docker, sürekli teslim ve canlı ortama dağıtım henüz yapılandırılmamıştır.

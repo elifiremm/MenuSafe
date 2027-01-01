@@ -1,5 +1,6 @@
 package com.menusafe.menusafe.e2e;
 
+import com.menusafe.menusafe.TestAdmin;
 import com.menusafe.menusafe.model.Allergen;
 import com.menusafe.menusafe.model.Category;
 import com.menusafe.menusafe.model.DietType;
@@ -36,7 +37,7 @@ import static org.assertj.core.api.Assertions.assertThat;
         "spring.datasource.url=jdbc:h2:mem:e2e-${random.uuid};DB_CLOSE_DELAY=-1"
 })
 @Execution(ExecutionMode.SAME_THREAD)
-class MenuSafeE2EIT {
+class MenuSafeE2EIT implements TestAdmin {
     private static final String[] MENU = {"Humus", "Pide", "Ayran", "Tavuk", "Salata", "Karışım"};
 
     @LocalServerPort
@@ -100,9 +101,33 @@ class MenuSafeE2EIT {
         return new MenuPage(driver);
     }
 
-    private AdminPage openAdmin() {
+    private LoginPage openLogin() {
         driver.get("http://127.0.0.1:" + port + "/admin");
+        return new LoginPage(driver);
+    }
+
+    private AdminPage openAdmin() {
+        openLogin().submit(USERNAME, PASSWORD);
         return new AdminPage(driver);
+    }
+
+    @Test
+    @DisplayName("E2E-15: Hatalı girişte yönetim paneli kapalı kalır")
+    void refusesInvalidLogin() {
+        LoginPage login = openLogin();
+        login.submit(USERNAME, "wrong");
+        assertThat(login.error()).isEqualTo("Kullanıcı adı veya parola hatalı.");
+        openLogin();
+        assertThat(driver.getCurrentUrl()).endsWith("/login");
+    }
+
+    @Test
+    @DisplayName("E2E-16: Çıkıştan sonra panel yeniden giriş ister")
+    void logoutRequiresFreshLogin() {
+        LoginPage login = openAdmin().logout();
+        assertThat(login.logoutMessage()).isEqualTo("Güvenli çıkış yaptınız.");
+        openLogin();
+        assertThat(driver.getCurrentUrl()).endsWith("/login");
     }
 
     @Test

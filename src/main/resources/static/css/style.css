@@ -13,6 +13,15 @@ body, h1, h2, h3, p, fieldset { margin: 0 }
 header { background: white; border-bottom: 1px solid var(--line) }
 nav, main { width: min(1280px, 93%); margin: auto }
 main { padding-bottom: 60px }
+.login { max-width: 460px; padding-top: clamp(28px, 9vh, 95px) }
+#login-form {
+    display: grid; gap: 20px; padding: clamp(22px, 5vw, 42px);
+    border: 1px solid var(--line); border-radius: 24px; box-shadow: 0 12px 32px #38462310;
+    background: white url(/images/branches.svg) center top / 100% 86px no-repeat;
+}
+#login-form h1 { font-size: 34px; text-align: center; margin: 12px 0 }
+#login-form input:not([type=hidden]) { margin-top: 6px; padding: 12px; border: 1px solid #cccebf; border-radius: 10px }
+#login-form a { text-align: center }
 nav, .row, .actions, .brand, .choices, .search { display: flex; align-items: center; gap: 12px }
 nav { min-height: 76px; gap: 28px }
 a { color: var(--muted); text-decoration: none; font-weight: 550 }

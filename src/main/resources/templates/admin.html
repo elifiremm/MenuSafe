@@ -4,6 +4,8 @@
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1">
     <title>Yönetim · MenuSafe</title>
+    <meta name="_csrf" th:content="${_csrf.token}">
+    <meta name="_csrf_header" th:content="${_csrf.headerName}">
     <link rel="stylesheet" href="/css/style.css">
     <script type="module" src="/js/admin.js"></script>
 </head>
@@ -12,9 +14,13 @@
 <main>
     <div class="row heading">
         <h1>Yemek yönetimi</h1>
-        <button class="primary" id="add">+ Yeni yemek</button>
+        <div class="row">
+            <button class="primary" id="add">+ Yeni yemek</button>
+            <form th:action="@{/logout}" method="post">
+                <button id="logout" type="submit">Çıkış yap</button>
+            </form>
+        </div>
     </div>
-    <p class="notice">Yalnızca geliştirme ve test amaçlıdır. Kimlik doğrulaması yoktur. Panel ve yönetim API’si herkese açık ortama yayınlanmamalıdır.</p>
     <p id="feedback" role="status"></p>
     <p id="status" role="status">Yemekler yükleniyor…</p>
     <button id="retry" hidden>Tekrar dene</button>

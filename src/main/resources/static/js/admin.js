@@ -80,7 +80,13 @@ async function mutate(method, message, body) {
     byId('feedback').textContent = '';
     try {
         await request(selectedId ? '/' + selectedId : '', {
-            method, headers: {'Content-Type': 'application/json'}, body: JSON.stringify(body)
+            method,
+            headers: {
+                'Content-Type': 'application/json',
+                [document.querySelector('meta[name="_csrf_header"]').content]:
+                    document.querySelector('meta[name="_csrf"]').content
+            },
+            body: JSON.stringify(body)
         });
         dialog.close();
         byId('feedback').textContent = message;

@@ -10,6 +10,11 @@ public class PageController {
         return "menu";
     }
 
+    @GetMapping("/login")
+    public String login() {
+        return "login";
+    }
+
     @GetMapping("/admin")
     public String admin() {
         return "admin";

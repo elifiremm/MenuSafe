@@ -1,0 +1,23 @@
+<!doctype html>
+<html lang="tr" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Yönetici girişi · MenuSafe</title>
+    <link rel="stylesheet" href="/css/style.css">
+</head>
+<body>
+<header th:replace="~{fragments :: header('admin')}"></header>
+<main class="login">
+    <form id="login-form" th:action="@{/login}" method="post">
+        <h1>Yönetici girişi</h1>
+        <p th:if="${param.error != null}" id="login-error" role="alert">Kullanıcı adı veya parola hatalı.</p>
+        <p th:if="${param.logout != null}" id="logout-message" role="status">Güvenli çıkış yaptınız.</p>
+        <label>Kullanıcı adı<input id="username" name="username" autocomplete="username" required></label>
+        <label>Parola<input id="password" name="password" type="password" autocomplete="current-password" required></label>
+        <button class="primary" id="login-submit" type="submit">Giriş yap</button>
+        <a href="/">Menüye dön</a>
+    </form>
+</main>
+</body>
+</html>

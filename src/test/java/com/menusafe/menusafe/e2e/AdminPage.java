@@ -21,6 +21,11 @@ final class AdminPage {
         wait.until(visibilityOfElementLocated(By.cssSelector("#rows tr")));
     }
 
+    LoginPage logout() {
+        driver.findElement(By.id("logout")).click();
+        return new LoginPage(driver);
+    }
+
     List<String> names() {
         wait.until(elementToBeClickable(By.id("add")));
         return driver.findElements(By.cssSelector("#rows td:first-child")).stream()

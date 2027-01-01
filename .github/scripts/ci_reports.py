@@ -28,7 +28,7 @@ def print_row(label, result):
 
 def main():
     start = (Path(os.environ["RUNNER_TEMP"]) / "verify-start").stat().st_mtime_ns
-    groups = {"Birim": 30, "Spring Context": 1, "Entegrasyon": 25, "Selenium": 14}
+    groups = {"Birim": 38, "Spring Context": 1, "Entegrasyon": 46, "Selenium": 16}
     results = {group: Counter() for group in groups}
     issues = []
     stale = False

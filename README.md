@@ -200,7 +200,7 @@ curl 'http://localhost:8080/api/meals?search=limon&category=SALAD&dietType=VEGET
 
 ## Test otomasyonu ve kanıtlar
 
-1 Ocak 2027 tarihli yerel Java 21 çalıştırmasında **101 test geçti**. Başarısız, hatalı veya atlanmış test yoktu. [Arşivlenen 70 testlik rapor](docs/test-evidence/analysis.md) güvenlik entegrasyonundan önceki sürüme aittir.
+2 Ocak 2027 tarihinde geçici negatif senaryo testi kaldırıldıktan sonra Java 21 ile yerelde **101 test geçti**. Başarısız, hatalı veya atlanmış test yoktu. [Arşivlenen 70 testlik rapor](docs/test-evidence/analysis.md) güvenlik entegrasyonundan önceki sürüme aittir.
 
 | Test grubu | Adet | Doğrulanan davranış |
 |---|---:|---|
@@ -299,7 +299,16 @@ Kapsam raporunu görüntülemek için `test-reports` arşivinin tamamını çık
 - Kabul sonrası yaklaşık 15 dakika boyunca ana sayfanın HTTP 200 yanıtındaki `X-MenuSafe-Commit` başlığı hedef SHA ile karşılaştırılır. Ardından `GET /api/meals` yanıtının JSON dizisi olduğu denetlenir. Eski sürümün erişilebilir kalması tek başına yeterli değildir. Süre dolarsa `deploy` başarısız olur. Sonuçları GitHub **Job Summary** ve Render **Events** üzerinden inceleyin.
 - Bu kontrol hedef sürümün canlı istekleri yanıtladığını gösterir. Aynı SHA yeniden dağıtılıyorsa iki dağıtımı ayırt edemez. Hook kabul edildikten sonra GitHub işini iptal etmek Render'daki işlemi geri almaz.
 
-İlk Render yayını tamamlandı. Yeni CD akışının gerçek push ve hook ile uçtan uca doğrulaması henüz yapılmadı.
+### CI/CD doğrulama sonuçları
+
+| Senaryo | Test sonucu | Dağıtım ve canlı sürüm |
+|---|---|---|
+| [#4 — Başarılı push](https://github.com/elifiremm/MenuSafe/actions/runs/53186869849) | 101 test geçti. Ollama analizi ve rapor denetimi tamamlandı. | Render CD başarılı oldu. Ana sayfanın `X-MenuSafe-Commit` başlığı gönderilen `91a47e4` commit'iyle eşleşti. |
+| [#5 — Kasıtlı test hatası](https://github.com/elifiremm/MenuSafe/actions/runs/53187968372) | Mevcut 101 test geçti. Eklenen geçici JUnit testi başarısız oldu. AI Agent çalıştı ve iki rapor arşivi yüklendi. | `verify` başarısız oldu. Render CD atlandı ve hook çalışmadı. Canlı sürüm `91a47e4` olarak kaldı. |
+
+[Negatif senaryo kanıtları](docs/test-evidence/cd-negative.md) tam SHA değerlerini, GitHub iş kayıtlarını, test sayılarını, model yorumunun değerlendirmesini ve canlı ölçümleri içerir. Dağıtım sonucunu doğrulamak için GitHub iş kaydı ve canlı SHA kullanılır. Modelin olası nedenler hakkındaki yorumu bu kayıtlarla çelişebilir.
+
+Geçici test kaldırıldı. Geri dönüş commit'inin `verify` ve `Render CD` sonuçları [MenuSafe CI çalıştırmalarında](https://github.com/elifiremm/MenuSafe/actions/workflows/ci.yml) commit SHA ile izlenebilir.
 
 ### Ücretsiz Render planında veri kalıcılığı
 
